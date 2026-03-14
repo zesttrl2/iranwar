@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WarFront Witness 消息</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        /* 时间轴布局 */
+        .timeline {
+            position: relative;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 30px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #ddd;
+        }
+        
+        .message-item {
+            position: relative;
+            background: white;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 12px;
+            margin-left: 45px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: box-shadow 0.2s ease;
+        }
+        .message-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        
+        .message-time {
+            position: absolute;
+            left: -48px;
+            top: 12px;
+            width: 35px;
+            text-align: right;
+            font-size: 13px;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .message-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .message-header:hover {
+            background: #f8f9fa;
+            margin: -4px;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        
+        .message-title {
+            flex: 1;
+            font-size: 15px;
+            color: #1a73e8;
+            font-weight: 500;
+            line-height: 1.4;
+        }
+        .message-title:hover {
+            text-decoration: underline;
+        }
+        
+        .new-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ea4335;
+            font-size: 13px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        .media-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #666;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        
+        .message-content {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #eee;
+        }
+        .message-content.expanded {
+            display: block;
+        }
+        
+        .message-text {
+            font-size: 14px;
+            color: #333;
+            line-height: 1.6;
+            margin-bottom: 12px;
+        }
+        
+        .media-container {
+            margin-bottom: 12px;
+        }
+        .media-container img {
+            max-width: 100%;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .media-container img:hover {
+            transform: scale(1.01);
+        }
+        .media-container video {
+            max-width: 100%;
+            border-radius: 6px;
+        }
+        
+        .message-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .similar-count {
+            background: #f1f3f4;
+            padding: 4px 10px;
+            border-radius: 4px;
+            color: #666;
+            font-size: 12px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #666;
+            padding: 60px 20px;
+        }
+        .empty-state h2 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+        }
+        
+        /* 媒体查看模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            background-color: rgba(0,0,0,0.95);
+            overflow-y: auto;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        .modal-media-container {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 60px 20px 30px 20px;
+            width: 100%;
+        }
+        .modal-media-item {
+            max-width: 90%;
+            margin-bottom: 16px;
+        }
+        .modal-media-item img,
+        .modal-media-item video {
+            max-width: 100%;
+            max-height: 70vh;
+            border-radius: 8px;
+        }
+        
+        /* 手机端响应式 */
+        @media (max-width: 600px) {
+            body {
+                padding: 8px;
+            }
+            .container {
+                max-width: 100%;
+            }
+            .message-item {
+                margin-left: 45px;
+            }
+            .message-time {
+                left: -48px;
+                width: 35px;
+                font-size: 12px;
+            }
+            .timeline::before {
+                left: 30px;
+            }
+            .modal {
+                width: 95%;
+                max-height: 90vh;
+            }
+        }
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            color: #f1f1f1;
+            font-size: 32px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1001;
+            line-height: 1;
+        }
+        .close:hover,
+        .close:focus {
+            color: #bbb;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        
+        /* 全屏查看模态框 */
+        .fullscreen-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.98);
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .fullscreen-modal-content {
+            max-width: 95vw;
+            max-height: 95vh;
+            object-fit: contain;
+        }
+        .fullscreen-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 2001;
+            line-height: 1;
+        }
+        .fullscreen-close:hover,
+        .fullscreen-close:focus {
+            color: #bbb;
+            text-decoration: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% if messages %}
+        <div class="timeline">
+            {% for msg in messages %}
+            {% set photo_count = namespace(value=0) %}
+            {% set video_count = namespace(value=0) %}
+            {% for media in msg.media_list %}
+                {% if media.media_type == 'photo' %}
+                    {% set photo_count.value = photo_count.value + 1 %}
+                {% elif media.media_type == 'video' %}
+                    {% set video_count.value = video_count.value + 1 %}
+                {% endif %}
+            {% endfor %}
+            <div class="message-item" id="msg-{{ msg.id }}">
+                <div class="message-time">
+                    <div>{{ msg.created_at.split(' ')[1][:5] }}</div>
+                    {% if msg.is_new %}
+                    <div style="font-size: 11px; color: #ea4335; font-weight: bold; margin-top: 2px;">新</div>
+                    {% endif %}
+                </div>
+                
+                <div class="message-header" onclick="openMediaModal({{ msg.id }})">
+                    <div class="message-title">
+                        {{ msg.translated_text }}
+                    </div>
+                </div>
+                
+                <div class="message-footer">
+                    <span>📢 {{ msg.source }}
+                        {% if photo_count.value > 0 or video_count.value > 0 %}
+                        {% if photo_count.value > 0 %}
+                        🖼️×{{ photo_count.value }}
+                        {% endif %}
+                        {% if photo_count.value > 0 and video_count.value > 0 %}
+                        {% endif %}
+                        {% if video_count.value > 0 %}
+                        🎬×{{ video_count.value }}
+                        {% endif %}
+                        {% endif %}
+                    </span>
+                    {% if msg.similar_count > 0 %}
+                    <span class="similar-count">
+                        📊 {{ msg.similar_count }} 条相似
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h2>📭 暂无消息</h2>
+            <p>正在等待新消息...</p>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- 媒体查看模态框 -->
+    <div id="mediaModal" class="modal" onclick="closeMediaModal()">
+        <span class="close">&times;</span>
+        <div class="modal-media-container" id="modalMediaContainer">
+        </div>
+    </div>
+    
+    <!-- 全屏查看模态框 -->
+    <div id="fullscreenModal" class="fullscreen-modal" onclick="closeFullscreenModal()">
+        <span class="fullscreen-close">&times;</span>
+        <img id="fullscreenImage" class="fullscreen-modal-content" style="display: none;">
+        <video id="fullscreenVideo" class="fullscreen-modal-content" style="display: none;" controls>
+        </video>
+    </div>
+    
+    <script>
+        var messagesData = {
+            {% for msg in messages %}
+            {{ msg.id }}: {
+                text: {{ msg.translated_text | tojson }},
+                originalText: {{ msg.original_text | tojson }},
+                source: {{ msg.source | tojson }},
+                mediaList: [
+                    {% for media in msg.media_list %}
+                    {
+                        type: '{{ media.media_type }}',
+                        path: '/media/{{ media.media_path }}'
+                    }{% if not loop.last %},{% endif %}
+                    {% endfor %}
+                ]
+            }{% if not loop.last %},{% endif %}
+            {% endfor %}
+        };
+        
+        function openMediaModal(msgId) {
+            var modal = document.getElementById("mediaModal");
+            var container = document.getElementById("modalMediaContainer");
+            var msgData = messagesData[msgId];
+            
+            container.innerHTML = '';
+            
+            if (msgData) {
+                var headerDiv = document.createElement('div');
+                headerDiv.style.color = 'white';
+                headerDiv.style.maxWidth = '90%';
+                headerDiv.style.marginBottom = '20px';
+                headerDiv.style.paddingBottom = '16px';
+                headerDiv.style.borderBottom = '1px solid rgba(255,255,255,0.2)';
+                
+                var sourceDiv = document.createElement('div');
+                sourceDiv.style.fontSize = '14px';
+                sourceDiv.style.color = '#aaa';
+                sourceDiv.style.marginBottom = '8px';
+                sourceDiv.textContent = '📢 ' + msgData.source;
+                headerDiv.appendChild(sourceDiv);
+                
+                var titleDiv = document.createElement('div');
+                titleDiv.style.fontSize = '18px';
+                titleDiv.style.fontWeight = '500';
+                titleDiv.style.lineHeight = '1.5';
+                titleDiv.innerHTML = msgData.text.replace(/\n/g, '<br>');
+                headerDiv.appendChild(titleDiv);
+                
+                container.appendChild(headerDiv);
+                
+                if (msgData.mediaList && msgData.mediaList.length > 0) {
+                    msgData.mediaList.forEach(function(media, index) {
+                        var mediaWrapper = document.createElement('div');
+                        mediaWrapper.className = 'modal-media-item';
+                        
+                        if (media.type === 'photo') {
+                            var img = document.createElement('img');
+                            img.src = media.path;
+                            img.style.cursor = 'zoom-in';
+                            img.onclick = function(event) {
+                                event.stopPropagation();
+                                openFullscreenImage(media.path);
+                            };
+                            mediaWrapper.appendChild(img);
+                        } else if (media.type === 'video') {
+                            var video = document.createElement('video');
+                            video.src = media.path;
+                            video.controls = true;
+                            video.style.cursor = 'zoom-in';
+                            video.onclick = function(event) {
+                                event.stopPropagation();
+                                openFullscreenVideo(media.path);
+                            };
+                            mediaWrapper.appendChild(video);
+                        }
+                        
+                        container.appendChild(mediaWrapper);
+                    });
+                }
+                
+                modal.style.display = 'flex';
+                modal.scrollTop = 0;
+            }
+        }
+        
+        function closeMediaModal() {
+            var modal = document.getElementById("mediaModal");
+            modal.style.display = 'none';
+        }
+        
+        function openFullscreenImage(path) {
+            var modal = document.getElementById('fullscreenModal');
+            var img = document.getElementById('fullscreenImage');
+            var video = document.getElementById('fullscreenVideo');
+            
+            video.style.display = 'none';
+            video.pause();
+            img.style.display = 'block';
+            img.src = path;
+            modal.style.display = 'flex';
+        }
+        
+        function openFullscreenVideo(path) {
+            var modal = document.getElementById('fullscreenModal');
+            var img = document.getElementById('fullscreenImage');
+            var video = document.getElementById('fullscreenVideo');
+            
+            img.style.display = 'none';
+            video.style.display = 'block';
+            video.src = path;
+            modal.style.display = 'flex';
+            video.play();
+        }
+        
+        function closeFullscreenModal() {
+            var modal = document.getElementById('fullscreenModal');
+            var img = document.getElementById('fullscreenImage');
+            var video = document.getElementById('fullscreenVideo');
+            
+            modal.style.display = 'none';
+            video.pause();
+            video.src = '';
+        }
+        
+        // 按ESC键关闭模态框
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeMediaModal();
+                closeFullscreenModal();
+            }
+        });
+        
+        // 页面加载时检查锚点
+        window.addEventListener('load', function() {
+            var hash = window.location.hash;
+            if (hash && hash.startsWith('#msg-')) {
+                var msgId = parseInt(hash.replace('#msg-', ''));
+                if (!isNaN(msgId) && messagesData[msgId]) {
+                    setTimeout(function() {
+                        openMediaModal(msgId);
+                        var msgElement = document.getElementById('msg-' + msgId);
+                        if (msgElement) {
+                            msgElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 100);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
